@@ -3,6 +3,8 @@ package dev.justigrok.javaquicklaunch
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Color
@@ -36,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var profileName: EditText
     private lateinit var serviceStatus: TextView
     private lateinit var root: LinearLayout
+    private lateinit var shortcutStatus: TextView
+    private var lastDiagnostic: String = "Пока нет попыток создания ярлыка."
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,6 +118,17 @@ class MainActivity : Activity() {
         val create = actionButton("＋  Создать ярлык на рабочем столе")
         create.setOnClickListener { createShortcut() }
         editorCard.addView(create, matchWrap())
+        space(editorCard, 10)
+        shortcutStatus = label("Здесь появится результат создания ярлыка.", 12f, muted)
+        editorCard.addView(shortcutStatus)
+        space(editorCard, 8)
+        val copyDiagnostic = actionButton("Скопировать диагностику")
+        copyDiagnostic.setOnClickListener {
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("Java QuickLaunch diagnostics", lastDiagnostic))
+            toast("Диагностика скопирована")
+        }
+        editorCard.addView(copyDiagnostic, matchWrap())
         root.addView(editorCard)
         space(root, 18)
 
@@ -147,34 +162,52 @@ class MainActivity : Activity() {
     }
 
     private fun createShortcut() {
-        val name = profileName.text.toString().trim()
-        if (name.isBlank()) {
-            profileName.error = "Введи точное название сборки"
-            return
+        try {
+            val name = profileName.text.toString().trim()
+            if (name.isBlank()) {
+                profileName.error = "Введи точное название сборки"
+                return
+            }
+            if (!isZalithInstalled()) {
+                reportShortcut("ОШИБКА: пакет Zalith Launcher 2 не найден.")
+                return
+            }
+            if (Build.VERSION.SDK_INT < 26) {
+                reportShortcut("ОШИБКА: для закрепления ярлыков нужен Android 8 или новее.")
+                return
+            }
+            val manager = getSystemService(ShortcutManager::class.java)
+            if (manager == null) {
+                reportShortcut("ОШИБКА: Android не вернул ShortcutManager.")
+                return
+            }
+            if (!manager.isRequestPinShortcutSupported) {
+                reportShortcut("РАБОЧИЙ СТОЛ НЕ ПОДДЕРЖИВАЕТ ЗАКРЕПЛЕНИЕ ЯРЛЫКОВ. Проверь лаунчер по умолчанию. Разрешения автозапуска на это не влияют.")
+                return
+            }
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_TARGET, name).apply()
+            val intent = Intent(this, QuickLaunchActivity::class.java).putExtra(KEY_TARGET, name)
+            val shortcut = ShortcutInfo.Builder(this, "zalith_" + name.hashCode().toUInt().toString())
+                .setShortLabel(name.take(10))
+                .setLongLabel("Запустить сборку: $name")
+                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+                .setIntent(intent)
+                .build()
+            val accepted = manager.requestPinShortcut(shortcut, null)
+            if (accepted) {
+                reportShortcut("Android принял запрос для «$name». Рабочий стол должен показать подтверждение. Если окно не появилось и значка нет, запрос, вероятно, игнорирует лаунчер.")
+            } else {
+                reportShortcut("Android или рабочий стол отклонил запрос на добавление ярлыка.")
+            }
+        } catch (e: Exception) {
+            reportShortcut("ИСКЛЮЧЕНИЕ ПРИ СОЗДАНИИ ЯРЛЫКА:\\n${e.javaClass.name}: ${e.message ?: "без сообщения"}\\n\\n" + e.stackTraceToString().take(3500))
         }
-        if (!isZalithInstalled()) {
-            toast("Сначала установи Zalith Launcher 2")
-            return
-        }
-        if (Build.VERSION.SDK_INT < 26) {
-            toast("Для ярлыков нужен Android 8 или новее")
-            return
-        }
-        val manager = getSystemService(ShortcutManager::class.java)
-        if (manager == null || !manager.isRequestPinShortcutSupported) {
-            toast("Рабочий стол не поддерживает закрепление ярлыков")
-            return
-        }
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_TARGET, name).apply()
-        val intent = Intent(this, QuickLaunchActivity::class.java).putExtra(KEY_TARGET, name)
-        val shortcut = ShortcutInfo.Builder(this, "zalith_" + name.hashCode().toUInt().toString())
-            .setShortLabel(name.take(10))
-            .setLongLabel("Запустить сборку: $name")
-            .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
-            .setIntent(intent)
-            .build()
-        val accepted = manager.requestPinShortcut(shortcut, null)
-        toast(if (accepted) "Запрос на добавление ярлыка отправлен" else "Не удалось создать ярлык")
+    }
+
+    private fun reportShortcut(message: String) {
+        lastDiagnostic = "Java QuickLaunch 0.2.1 beta\\nAndroid SDK: ${Build.VERSION.SDK_INT}\\nПроизводитель: ${Build.MANUFACTURER}\\nМодель: ${Build.MODEL}\\n\\n$message"
+        if (::shortcutStatus.isInitialized) shortcutStatus.text = message
+        toast(message.lineSequence().first().take(180))
     }
 
     private fun openZalith() {

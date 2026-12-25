@@ -9,39 +9,31 @@ import android.view.accessibility.AccessibilityNodeInfo
 private const val ZALITH_PACKAGE = "com.movtery.zalithlauncher.v2"
 private const val PREFS = "quicklaunch"
 private const val KEY_TARGET = "target_profile"
-private const val RETRY_INTERVAL_MS = 800L
+private const val KEY_SERVICE_DIAG = "service_diagnostic"
+private const val RETRY_INTERVAL_MS = 900L
 
 class ZalithAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var polling = false
     private var lastAttemptAt = 0L
-
-    private val retryRunnable = object : Runnable {
-        override fun run() {
-            val target = pendingTarget()
-            if (target.isBlank()) {
-                polling = false
-                return
-            }
-
-            tryLaunchTarget(target)
-            if (pendingTarget().isNotBlank()) {
-                handler.postDelayed(this, RETRY_INTERVAL_MS)
-            } else {
-                polling = false
-            }
-        }
-    }
+    private var lastDiagnostic = ""
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        record("Служба подключена Android.")
         startPolling()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.packageName?.toString() == ZALITH_PACKAGE) {
-            tryLaunchTarget(pendingTarget())
-            startPolling()
+        if (event == null) return
+        val eventPackage = event.packageName?.toString().orEmpty()
+        if (eventPackage == ZALITH_PACKAGE) {
+            val target = pendingTarget()
+            if (target.isNotBlank()) {
+                record("Получено событие Zalith: type=${event.eventType}. Ищу «$target».")
+                tryLaunchTarget(target)
+                startPolling()
+            }
         }
     }
 
@@ -51,6 +43,14 @@ class ZalithAccessibilityService : AccessibilityService() {
             ?.trim()
             .orEmpty()
 
+    private fun record(message: String) {
+        if (message == lastDiagnostic) return
+        lastDiagnostic = message
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_SERVICE_DIAG, "${System.currentTimeMillis()}: $message")
+            .apply()
+    }
+
     private fun startPolling() {
         if (polling || pendingTarget().isBlank()) return
         polling = true
@@ -58,21 +58,55 @@ class ZalithAccessibilityService : AccessibilityService() {
         handler.post(retryRunnable)
     }
 
+    private val retryRunnable = object : Runnable {
+        override fun run() {
+            val target = pendingTarget()
+            if (target.isBlank()) {
+                polling = false
+                return
+            }
+            tryLaunchTarget(target)
+            if (pendingTarget().isNotBlank()) {
+                handler.postDelayed(this, RETRY_INTERVAL_MS)
+            } else {
+                polling = false
+            }
+        }
+    }
+
     private fun tryLaunchTarget(target: String) {
         if (target.isBlank()) return
-
         val now = System.currentTimeMillis()
-        if (now - lastAttemptAt < 350L) return
+        if (now - lastAttemptAt < 700L) return
         lastAttemptAt = now
 
-        val root = rootInActiveWindow ?: return
-        if (root.packageName?.toString() != ZALITH_PACKAGE) return
+        val root = rootInActiveWindow
+        if (root == null) {
+            record("Ожидаю окно Zalith: rootInActiveWindow=null.")
+            return
+        }
+        val rootPackage = root.packageName?.toString().orEmpty()
+        if (rootPackage != ZALITH_PACKAGE) {
+            record("Активное окно принадлежит «$rootPackage», а не Zalith.")
+            return
+        }
 
-        val match = findExactText(root, target) ?: return
+        val match = findProfileNode(root, target)
+        if (match == null) {
+            record("Окно Zalith доступно, но профиль «$target» не найден в дереве доступности.")
+            return
+        }
+
         val launchButton = findLaunchButtonNear(match)
-        if (launchButton?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
-            getSharedPreferences(PREFS, MODE_PRIVATE)
-                .edit()
+        if (launchButton == null) {
+            record("Профиль «$target» найден, но кнопка запуска рядом с ним не найдена.")
+            return
+        }
+
+        val clicked = launchButton.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        record("Профиль «$target» найден. Нажатие кнопки запуска: $clicked.")
+        if (clicked) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .remove(KEY_TARGET)
                 .apply()
             handler.removeCallbacks(retryRunnable)
@@ -80,15 +114,20 @@ class ZalithAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun findExactText(root: AccessibilityNodeInfo, target: String): AccessibilityNodeInfo? {
+    private fun findProfileNode(root: AccessibilityNodeInfo, target: String): AccessibilityNodeInfo? {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
+        val normalizedTarget = target.trim().lowercase()
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
-            val text = node.text?.toString()?.trim()
-            val description = node.contentDescription?.toString()?.trim()
-            if (text.equals(target, ignoreCase = true) ||
-                description.equals(target, ignoreCase = true)
+            val labels = listOfNotNull(
+                node.text?.toString()?.trim(),
+                node.contentDescription?.toString()?.trim()
+            ).map { it.lowercase() }
+
+            if (labels.any { it == normalizedTarget }) return node
+            if (normalizedTarget.length >= 3 &&
+                labels.any { it.contains(normalizedTarget) || normalizedTarget.contains(it) && it.length >= 3 }
             ) return node
 
             for (i in 0 until node.childCount) {
@@ -126,8 +165,8 @@ class ZalithAccessibilityService : AccessibilityService() {
             if (isLaunch && node.isEnabled) {
                 if (node.isClickable) return node
                 var parent = node.parent
-                repeat(4) {
-                    val candidate = parent ?: return@repeat
+                for (i in 0 until 4) {
+                    val candidate = parent ?: break
                     if (candidate.isClickable && candidate.isEnabled) return candidate
                     parent = candidate.parent
                 }
@@ -143,6 +182,7 @@ class ZalithAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {
         handler.removeCallbacks(retryRunnable)
         polling = false
+        record("Служба прервана Android.")
     }
 
     override fun onDestroy() {

@@ -186,7 +186,10 @@ class MainActivity : Activity() {
                 return
             }
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_TARGET, name).apply()
-            val intent = Intent(this, QuickLaunchActivity::class.java).apply {\n                action = "dev.justigrok.javaquicklaunch.action.LAUNCH_PROFILE"\n                putExtra(KEY_TARGET, name)\n            }
+            val intent = Intent(this, QuickLaunchActivity::class.java).apply {
+    action = "dev.justigrok.javaquicklaunch.action.LAUNCH_PROFILE"
+    putExtra(KEY_TARGET, name)
+}
             val shortcut = ShortcutInfo.Builder(this, "zalith_" + name.hashCode().toUInt().toString())
                 .setShortLabel(name.take(10))
                 .setLongLabel("Запустить сборку: $name")

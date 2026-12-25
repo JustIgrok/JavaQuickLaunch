@@ -1,23 +1,23 @@
 # Java QuickLaunch
 
-Companion Android app for creating home-screen shortcuts that open Zalith Launcher 2.
+Companion Android app for creating home-screen shortcuts for individual Minecraft Java profiles in Zalith Launcher 2.
 
-## Current milestone: 0.1.0
+## Current milestone: 0.2.0 beta
 
-- Detects the official Zalith Launcher 2 package: `com.movtery.zalithlauncher.v2`.
-- Requests a pinned Android home-screen shortcut for a user-entered build label.
-- Opens Zalith Launcher 2 through its exported splash activity.
-- Builds a debug APK through GitHub Actions.
+- Dark purple interface and custom launcher icon.
+- Creates one Android home-screen shortcut per entered Zalith profile name.
+- Shortcut opens Zalith Launcher 2 and requests an opt-in Accessibility Service to find the matching profile card and activate its Launch button.
+- Accessibility permission is enabled manually by the user in Android Settings.
 
-## Important limitation
+## Important limitations
 
-This first milestone does **not** yet launch a selected Minecraft profile directly. Inspection of the current upstream Zalith Launcher 2 manifest shows that `SplashActivity` is exported, while `MainActivity` is not exported. The splash activity currently handles launcher startup and import intents; no public external profile-selection contract has been confirmed.
+Zalith Launcher 2 does not currently expose a public external API for selecting and launching a profile. This beta uses Android Accessibility instead. It depends on Zalith's visible UI text and accessibility hierarchy; it may need adjustment for different Zalith versions, languages, screen layouts, or card layouts. The service only acts inside the Zalith package and only after the user explicitly enables it.
 
-The shortcut therefore opens Zalith, but does not silently select or start the named profile. The next milestone is to investigate a safe integration route (upstream-supported deep link/API or a compatible opt-in bridge). We must not access Zalith's private app data or use Android hidden APIs.
+The app does not read Zalith private files, use hidden Android APIs, or bypass Android security controls. If the matching profile or Launch control cannot be identified, it does not guess or click unrelated controls.
 
 ## Build
 
-Requires JDK 17 and Android SDK 35. With Gradle 8.9:
+JDK 17, Android SDK 35, Gradle 8.9:
 
 ```bash
 gradle assembleDebug

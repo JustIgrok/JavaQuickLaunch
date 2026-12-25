@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">Находит выбранную сборку в Zalith Launcher 2 и нажимает кнопку запуска по запросу ярлыка.</string>
+</resources>

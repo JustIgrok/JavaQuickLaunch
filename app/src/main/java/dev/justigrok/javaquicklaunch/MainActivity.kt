@@ -44,7 +44,7 @@ class MainActivity : Activity() {
         root.addView(status)
         profileName = EditText(this).apply {
             hint = "Название сборки, например SkyBlock"
-            singleLine = true
+            setSingleLine(true)
         }
         root.addView(profileName, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT

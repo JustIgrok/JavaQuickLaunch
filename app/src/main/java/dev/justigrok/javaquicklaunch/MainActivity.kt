@@ -126,7 +126,8 @@ class MainActivity : Activity() {
         copyDiagnostic.setOnClickListener {
             val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
             val serviceDiag = getSharedPreferences(PREFS, MODE_PRIVATE).getString("service_diagnostic", "Служба ещё не записывала события.")
-            val fullDiagnostic = "Java QuickLaunch ${"0.2.3-beta"}\\nAndroid SDK: ${Build.VERSION.SDK_INT}\\nПроизводитель: ${Build.MANUFACTURER}\\nМодель: ${Build.MODEL}\\n\\n$lastDiagnostic\\n\\nДиагностика службы: $serviceDiag"\n            clipboard.setPrimaryClip(ClipData.newPlainText("Java QuickLaunch diagnostics", fullDiagnostic))
+            val fullDiagnostic = "Java QuickLaunch 0.2.3-beta\nAndroid SDK: ${Build.VERSION.SDK_INT}\nПроизводитель: ${Build.MANUFACTURER}\nМодель: ${Build.MODEL}\n\n$lastDiagnostic\n\nДиагностика службы: $serviceDiag"
+            clipboard.setPrimaryClip(ClipData.newPlainText("Java QuickLaunch diagnostics", fullDiagnostic))
             toast("Диагностика скопирована")
         }
         editorCard.addView(copyDiagnostic, matchWrap())

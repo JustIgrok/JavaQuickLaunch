@@ -17,6 +17,7 @@ class ZalithAccessibilityService : AccessibilityService() {
     private var polling = false
     private var lastAttemptAt = 0L
     private var lastDiagnostic = ""
+    private var lastEventSignature = ""
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -27,6 +28,11 @@ class ZalithAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val eventPackage = event.packageName?.toString().orEmpty()
+        val signature = eventPackage + " / event=" + event.eventType
+        if (signature != lastEventSignature) {
+            lastEventSignature = signature
+            record("Accessibility event: " + signature)
+        }
         if (eventPackage == ZALITH_PACKAGE) {
             val target = pendingTarget()
             if (target.isNotBlank()) {
@@ -46,9 +52,12 @@ class ZalithAccessibilityService : AccessibilityService() {
     private fun record(message: String) {
         if (message == lastDiagnostic) return
         lastDiagnostic = message
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putString(KEY_SERVICE_DIAG, "${System.currentTimeMillis()}: $message")
-            .apply()
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val oldHistory = prefs.getString(KEY_SERVICE_DIAG, "").orEmpty()
+        val entry = System.currentTimeMillis().toString() + ": " + message
+        val history = (oldHistory.split("\n").filter { it.isNotBlank() } + entry)
+            .takeLast(20).joinToString("\n")
+        prefs.edit().putString(KEY_SERVICE_DIAG, history).apply()
     }
 
     private fun startPolling() {

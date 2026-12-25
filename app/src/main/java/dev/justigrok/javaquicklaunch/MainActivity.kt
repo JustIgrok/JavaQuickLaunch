@@ -126,7 +126,7 @@ class MainActivity : Activity() {
         copyDiagnostic.setOnClickListener {
             val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
             val serviceDiag = getSharedPreferences(PREFS, MODE_PRIVATE).getString("service_diagnostic", "Служба ещё не записывала события.")
-            val fullDiagnostic = "Java QuickLaunch ${BuildConfig.VERSION_NAME}\\nAndroid SDK: ${Build.VERSION.SDK_INT}\\nПроизводитель: ${Build.MANUFACTURER}\\nМодель: ${Build.MODEL}\\n\\n$lastDiagnostic\\n\\nДиагностика службы: $serviceDiag"\n            clipboard.setPrimaryClip(ClipData.newPlainText("Java QuickLaunch diagnostics", fullDiagnostic))
+            val fullDiagnostic = "Java QuickLaunch ${"0.2.3-beta"}\\nAndroid SDK: ${Build.VERSION.SDK_INT}\\nПроизводитель: ${Build.MANUFACTURER}\\nМодель: ${Build.MODEL}\\n\\n$lastDiagnostic\\n\\nДиагностика службы: $serviceDiag"\n            clipboard.setPrimaryClip(ClipData.newPlainText("Java QuickLaunch diagnostics", fullDiagnostic))
             toast("Диагностика скопирована")
         }
         editorCard.addView(copyDiagnostic, matchWrap())
@@ -158,7 +158,7 @@ class MainActivity : Activity() {
         space(root, 6)
         root.addView(label("1. Включи службу Java QuickLaunch в настройках Android.\n2. Введи точное название сборки, как оно отображается в Zalith.\n3. Создай ярлык и подтверди добавление на рабочий стол.\n4. Нажми на ярлык — QuickLaunch откроет Zalith и попробует запустить выбранную сборку.", 13f, muted))
         space(root, 18)
-        root.addView(label("Java QuickLaunch • ${BuildConfig.VERSION_NAME}", 12f, muted).apply { gravity = Gravity.CENTER })
+        root.addView(label("Java QuickLaunch • ${"0.2.3-beta"}", 12f, muted).apply { gravity = Gravity.CENTER })
         updateServiceStatus()
     }
 
@@ -209,7 +209,7 @@ class MainActivity : Activity() {
     }
 
     private fun reportShortcut(message: String) {
-        lastDiagnostic = "Java QuickLaunch ${BuildConfig.VERSION_NAME}\\nAndroid SDK: ${Build.VERSION.SDK_INT}\\nПроизводитель: ${Build.MANUFACTURER}\\nМодель: ${Build.MODEL}\\n\\n$message"
+        lastDiagnostic = "Java QuickLaunch ${"0.2.3-beta"}\\nAndroid SDK: ${Build.VERSION.SDK_INT}\\nПроизводитель: ${Build.MANUFACTURER}\\nМодель: ${Build.MODEL}\\n\\n$message"
         if (::shortcutStatus.isInitialized) shortcutStatus.text = message
         toast(message.lineSequence().first().take(180))
     }
